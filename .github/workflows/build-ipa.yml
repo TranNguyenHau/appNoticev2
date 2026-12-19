@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +44,16 @@ jobs:
           cp -R "$APP" Payload/
           zip -qr HeadlessNav.ipa Payload
 
+      - name: Select Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Verify Xcode and Swift
+        run: |
+          xcodebuild -version
+          swift --version
+          
       - uses: actions/upload-artifact@v4
         with:
           name: HeadlessNav-ipa
