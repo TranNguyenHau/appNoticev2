@@ -1,0 +1,50 @@
+name: Build unsigned IPA for AltStore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Prebuild iOS
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          EXPO_PUBLIC_GOONG_API_KEY: ${{ secrets.EXPO_PUBLIC_GOONG_API_KEY }}
+          EXPO_PUBLIC_VIETMAP_API_KEY: ${{ secrets.EXPO_PUBLIC_VIETMAP_API_KEY }}
+
+      - name: Install pods
+        run: cd ios && pod install
+
+      - name: Build unsigned app
+        env:
+          EXPO_PUBLIC_GOONG_API_KEY: ${{ secrets.EXPO_PUBLIC_GOONG_API_KEY }}
+          EXPO_PUBLIC_VIETMAP_API_KEY: ${{ secrets.EXPO_PUBLIC_VIETMAP_API_KEY }}
+        run: |
+          cd ios
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          SCHEME=${WORKSPACE%.xcworkspace}
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package IPA
+        run: |
+          APP=$(ls -d ios/build/Build/Products/Release-iphoneos/*.app | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr HeadlessNav.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeadlessNav-ipa
+          path: HeadlessNav.ipa
